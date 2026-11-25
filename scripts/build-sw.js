@@ -74,6 +74,7 @@ const isPage = (url) => url === SHELL_URL || url.endsWith('.html');
 // Pages keep these URLs plain: the worker (the browser always fetches it fresh) and the build
 // stamp (it must carry the id of the build the page runs, never an older cached one).
 const UNVERSIONED_URLS = new Set([WORKER_URL, STAMP_URL]);
+const VERSIONED_EXTENSION = /\.(js|css)$/;
 const fileFor = (url) => (url === SHELL_URL ? SHELL_FILE : url.slice(1));
 
 // A same-origin absolute path without its query or fragment, or null for anything else.
@@ -211,7 +212,12 @@ function buildSw(root, overrides = {}) {
     // The pages other than the shell, which the worker serves for navigations: the same list
     // collectPrecache walked, so the two can never disagree about what a page is.
     const pages = pageFiles(root).filter((file) => file !== SHELL_FILE).map((file) => `/${file}`);
-    const config = { version: computeVersion(root, precache, template, runtime, pushSource), ...runtime, pages, precache };
+    // The token of each precached script and stylesheet: the worker fetches them by `url?v=token`, so an
+    // older copy of the plain URL kept by a cache in between can never be stored in a new build.
+    const versions = Object.fromEntries(
+        precache.filter((url) => VERSIONED_EXTENSION.test(url) && !UNVERSIONED_URLS.has(url)).map((url) => [url, assetToken(root, url)]),
+    );
+    const config = { version: computeVersion(root, precache, template, runtime, pushSource), ...runtime, pages, precache, versions };
     return { source: renderSw(template, config, pushSource), config, stamp: stampSource(config.version), version: versionSource(config.version) };
 }
 
@@ -260,4 +266,4 @@ function main(root, args) {
 
 if (require.main === module) main(path.join(__dirname, '..'), process.argv.slice(2));
 
-module.exports = { buildSw, collectPrecache, computeVersion, generatedOutputs, pageFiles, staleOutputs, renderSw, PLACEHOLDER };
+module.exports = { UNVERSIONED_URLS, buildSw, collectPrecache, computeVersion, generatedOutputs, pageFiles, staleOutputs, renderSw, PLACEHOLDER };

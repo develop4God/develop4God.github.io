@@ -7,7 +7,8 @@ const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const { buildSw, collectPrecache, computeVersion, generatedOutputs, staleOutputs, renderSw, PLACEHOLDER } = require('./build-sw.js');
+const { buildSw, collectPrecache, computeVersion, generatedOutputs, pageFiles, staleOutputs, renderSw, PLACEHOLDER, UNVERSIONED_URLS } = require('./build-sw.js');
+const { parseTags } = require('./html-tags.js');
 
 const PUSH_MARKER = '/* __SW_PUSH__ */';
 const TEMPLATE = `const CONFIG = JSON.parse('${PLACEHOLDER}');\n${PUSH_MARKER}\n`;
@@ -473,4 +474,50 @@ test('buildSw emits the version file the page checks, carrying the same build id
     const { config, version } = buildSw(root);
     assert.deepEqual(JSON.parse(version), { id: config.version });
     assert.ok(version.endsWith('\n'));
+});
+
+test('the worker config holds the token of every precached script and stylesheet, the one the pages carry', () => {
+    const { root } = makeSite();
+    const { config } = buildSw(root);
+    assert.deepEqual(Object.keys(config.versions).sort(), [
+        '/devocionales/js/devotional-pwa-config.js',
+        '/devocionales/vendor/tailwind.css',
+        '/js/shared.js',
+    ]);
+    const page = generatedOutputs(root).find(([file]) => file === 'devocionales/index.html')[1];
+    for (const [url, token] of Object.entries(config.versions)) {
+        assert.match(token, /^[0-9a-f]{12}$/);
+        assert.ok(page.includes(`${url}?v=${token}`), `${url} carries the token the worker fetches by`);
+    }
+});
+
+test('the worker and the build stamp keep their plain URLs: neither is in the versions', () => {
+    const { root, write } = makeSite();
+    write('devocionales/index.html', INDEX_HTML.replace('</head>', '<script src="/devocionales/js/devotional-build.js"></script></head>'));
+    write('devocionales/js/devotional-build.js', "window.DevotionalBuild = { id: 'x' };");
+    const { config } = buildSw(root);
+    assert.ok(config.precache.includes('/devocionales/js/devotional-build.js'));
+    for (const url of UNVERSIONED_URLS) assert.equal(config.versions[url], undefined, `${url} stays plain`);
+});
+
+test('a changed script changes its token in the worker config and no other', () => {
+    const { root, write } = makeSite();
+    const before = buildSw(root).config.versions;
+    write('js/shared.js', 'shared(2);');
+    const after = buildSw(root).config.versions;
+    assert.notEqual(after['/js/shared.js'], before['/js/shared.js']);
+    assert.equal(after['/devocionales/vendor/tailwind.css'], before['/devocionales/vendor/tailwind.css']);
+});
+
+// A reference the build skips (relative, with its own query, ...) would ship unversioned and silent.
+test('every local script and stylesheet of the real pages carries a version, but the worker and the build stamp', () => {
+    const ROOT = path.join(__dirname, '..');
+    for (const file of pageFiles(ROOT)) {
+        for (const tag of parseTags(fs.readFileSync(path.join(ROOT, file), 'utf8'))) {
+            const attribute = tag.name === 'script' ? 'src' : (tag.name === 'link' && (tag.attrs.rel || '').split(/\s+/).includes('stylesheet') ? 'href' : null);
+            const reference = attribute && tag.attrs[attribute];
+            if (!reference || /^(https?:)?\/\//.test(reference) || UNVERSIONED_URLS.has(reference.split('?')[0])) continue;
+            assert.match(reference, /^\/.*\.(js|css)\?v=[0-9a-f]{12}$/, `${file}: ${reference} must be an absolute path with a ?v= version`);
+        }
+    }
 });

@@ -232,6 +232,54 @@ test('install precaches every listed file into the versioned build cache and doe
     assert.equal(worker.spies.skipWaiting, 0);
 });
 
+// A copy of a script kept somewhere between the browser and the origin (the 2026-11-25 incident) must
+// never be stored in a new build: the install asks for the file by its content-hash URL instead.
+const VERSIONS = { '/js/shared.js': 'aaaaaaaaaaaa', '/devocionales/vendor/tailwind.css': 'bbbbbbbbbbbb' };
+
+function versionedRoutes() {
+    const routes = ALL_ROUTES();
+    for (const [pathname, token] of Object.entries(VERSIONS)) {
+        routes[`${ORIGIN}${pathname}?v=${token}`] = routes[`${ORIGIN}${pathname}`];
+        delete routes[`${ORIGIN}${pathname}`];
+    }
+    return routes;
+}
+
+test('install fetches each script and stylesheet by its versioned URL, past the HTTP cache, and saves it under the plain URL', async () => {
+    const worker = loadWorker({ routes: versionedRoutes(), config: { ...CONFIG, versions: VERSIONS } });
+    await worker.lifecycle('install');
+    const fetched = worker.requests.map((request) => request.url);
+    assert.ok(fetched.includes(`${ORIGIN}/js/shared.js?v=aaaaaaaaaaaa`));
+    assert.ok(!fetched.includes(`${ORIGIN}/js/shared.js`), 'the plain URL may be cached somewhere else');
+    assert.ok(worker.requests.every((request) => request.cache === 'reload'));
+    const cache = await worker.caches.open('devocionales-v1');
+    assert.deepEqual([...cache.entries.keys()].sort(), CONFIG.precache.map((p) => `${ORIGIN}${p}`).sort(), 'saved under plain URLs');
+});
+
+test('a file with no entry in versions is fetched by its plain URL', async () => {
+    const worker = loadWorker({ routes: versionedRoutes(), config: { ...CONFIG, versions: VERSIONS } });
+    await worker.lifecycle('install');
+    assert.ok(worker.requests.some((request) => request.url === `${ORIGIN}/lang/devocionales/en.json`));
+});
+
+test('the install fails when a versioned URL cannot be fetched: it never falls back to the plain URL', async () => {
+    const routes = versionedRoutes();
+    delete routes[`${ORIGIN}/js/shared.js?v=aaaaaaaaaaaa`];
+    routes[`${ORIGIN}/js/shared.js`] = response('stale js', { type: 'basic' });
+    const worker = loadWorker({ routes, config: { ...CONFIG, versions: VERSIONS } });
+    await assert.rejects(worker.lifecycle('install'));
+    assert.equal(await worker.caches.has('devocionales-v1'), false, 'no build cache is left behind');
+});
+
+test('a script asked for with its ?v= is served from the build cache, by its path', async () => {
+    const worker = loadWorker({ routes: versionedRoutes(), config: { ...CONFIG, versions: VERSIONS } });
+    await worker.lifecycle('install');
+    worker.calls.length = 0;
+    const event = worker.fetchEvent(`${ORIGIN}/js/shared.js?v=aaaaaaaaaaaa`);
+    assert.equal(await (await event.answer).text(), 'js');
+    assert.deepEqual(worker.calls, []);
+});
+
 test('install fails, and does not take over, when a precached file cannot be fetched', async () => {
     const routes = ALL_ROUTES();
     delete routes[`${ORIGIN}/js/shared.js`];

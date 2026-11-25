@@ -1,1 +1,1 @@
-window.DevotionalBuild = Object.freeze({ id: '0361aa70c234' });
+window.DevotionalBuild = Object.freeze({ id: '316b6f562546' });

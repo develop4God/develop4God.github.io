@@ -11,6 +11,9 @@
 /devocionales/js/devotional-pwa-config.js
   Cache-Control: no-cache
 
+/devocionales/js/devotional-build.js
+  Cache-Control: no-cache
+
 /devocionales/manifest.webmanifest
   Content-Type: application/manifest+json
 
