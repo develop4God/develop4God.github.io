@@ -45,11 +45,11 @@ const installedDesktop = (page) => page.addInitScript(() => {
 
 // Serves the real config with push switched on (the Firebase adapter is stubbed: nothing real runs).
 async function pushOnWithStubAdapter(page) {
-    await page.route('**/devocionales/js/devotional-pwa-config.js', async (route) => {
+    await page.route('**/devocionales/js/devotional-pwa-config.js*', async (route) => {
         const response = await route.fetch();
         await route.fulfill({ response, body: (await response.text()).replace(/pushEnabled: (true|false)/, 'pushEnabled: true') });
     });
-    await page.route('**/devocionales/js/devotional-push-firebase.js', (route) => route.fulfill({
+    await page.route('**/devocionales/js/devotional-push-firebase.js*', (route) => route.fulfill({
         contentType: 'text/javascript',
         body: `window.DevotionalPushFirebase = { create: function () { return {
             supported: function () { return true; }, permission: function () { return 'default'; },
@@ -131,7 +131,7 @@ test.describe('browser tab: the plain page, no shell', () => {
     }
 
     test('push stays out of the way: no block with the kill switch on, and no Settings heading', async ({ page }) => {
-        await page.route('**/devocionales/js/devotional-pwa-config.js', async (route) => {
+        await page.route('**/devocionales/js/devotional-pwa-config.js*', async (route) => {
             const response = await route.fetch();
             await route.fulfill({ response, body: (await response.text()).replace(/pushEnabled: (true|false)/, 'pushEnabled: false') });
         });
@@ -297,7 +297,7 @@ test.describe('installed Android app: native app territory, no shell and no push
 test.describe('kill switches and unknown surfaces', () => {
     test('surfaces.shell.enabled:false keeps the installed app on the plain page', async ({ page }) => {
         await installedIos(page);
-        await page.route('**/devocionales/js/devotional-pwa-config.js', async (route) => {
+        await page.route('**/devocionales/js/devotional-pwa-config.js*', async (route) => {
             const response = await route.fetch();
             const body = (await response.text()).replace(/(shell: \{\s*\/\/[^\n]*\n\s*enabled: )true/, '$1false');
             await route.fulfill({ response, body });
@@ -311,7 +311,7 @@ test.describe('kill switches and unknown surfaces', () => {
     test('a config without a surfaces block (the previous deploy) gives no shell', async ({ page }) => {
         const errors = trackErrors(page);
         await installedIos(page);
-        await page.route('**/devocionales/js/devotional-pwa-config.js', (route) => route.fulfill({ contentType: 'text/javascript', body: old('devotional-pwa-config.js') }));
+        await page.route('**/devocionales/js/devotional-pwa-config.js*', (route) => route.fulfill({ contentType: 'text/javascript', body: old('devotional-pwa-config.js') }));
         await open(page, PHONE);
         await expect(page.locator('html')).not.toHaveClass(/shell-active/);
         await expect(page.locator('main')).toBeVisible();
@@ -365,7 +365,7 @@ test.describe('replay across a deploy', () => {
         const errors = trackErrors(page);
         await installedIos(page);
         for (const file of ['devotional-manifest.js', 'devotional-install.js', 'devotional-render-dom.js', 'devotional-standalone.js']) {
-            await page.route(`**/devocionales/js/${file}`, (route) => route.fulfill({ contentType: 'text/javascript', body: old(file) }));
+            await page.route(`**/devocionales/js/${file}*`, (route) => route.fulfill({ contentType: 'text/javascript', body: old(file) }));
         }
         await open(page, PHONE);
         // The previous standalone script has no isAndroid: the surface is unknown, so no shell.
@@ -713,7 +713,7 @@ test.describe('Studies tab: surfaces where it must not appear, and the kill swit
     test('leaving "studies" out of the config tabs removes the Studies tab from both pages', async ({ page }) => {
         await installedIos(page);
         await mockStudies(page);
-        await page.route('**/devocionales/js/devotional-pwa-config.js', async (route) => {
+        await page.route('**/devocionales/js/devotional-pwa-config.js*', async (route) => {
             const response = await route.fetch();
             await route.fulfill({ response, body: (await response.text()).replace("tabs: ['home', 'studies', 'encounters', 'settings']", "tabs: ['home', 'settings']") });
         });
@@ -727,7 +727,7 @@ test.describe('Studies tab: surfaces where it must not appear, and the kill swit
     test('the previous config (tabs: home, settings) with the new HTML shows no Studies tab and no errors', async ({ page }) => {
         const errors = trackErrors(page);
         await installedIos(page);
-        await page.route('**/devocionales/js/devotional-pwa-config.js', async (route) => {
+        await page.route('**/devocionales/js/devotional-pwa-config.js*', async (route) => {
             const response = await route.fetch();
             await route.fulfill({ response, body: (await response.text()).replace("tabs: ['home', 'studies', 'encounters', 'settings']", "tabs: ['home', 'settings']") });
         });
@@ -741,7 +741,7 @@ test.describe('Studies tab: surfaces where it must not appear, and the kill swit
         const errors = trackErrors(page);
         await installedIos(page);
         await mockStudies(page);
-        await page.route('**/devocionales/js/devotional-pwa-config.js', async (route) => {
+        await page.route('**/devocionales/js/devotional-pwa-config.js*', async (route) => {
             const response = await route.fetch();
             await route.fulfill({ response, body: (await response.text()).replace("tabs: ['home', 'studies', 'encounters', 'settings']", "tabs: ['home', 'studies', 'settings']") });
         });
@@ -755,7 +755,7 @@ test.describe('Studies tab: review fixes', () => {
     test('the web header links stay on the studies page whenever the bar is not shown (kill switch)', async ({ page }) => {
         await installedIos(page);
         await mockStudies(page);
-        await page.route('**/devocionales/js/devotional-pwa-config.js', async (route) => {
+        await page.route('**/devocionales/js/devotional-pwa-config.js*', async (route) => {
             const response = await route.fetch();
             const body = (await response.text()).replace(/(shell: \{\s*\/\/[^\n]*\n\s*enabled: )true/, '$1false');
             await route.fulfill({ response, body });

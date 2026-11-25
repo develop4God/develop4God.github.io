@@ -20,17 +20,19 @@ const isSpace = (char) => /\s/.test(char);
 // Reads one tag starting just after "<name" (errors point at `tagStart`); returns its attributes and the offset after ">".
 function readAttributes(html, start, tagStart) {
     const attrs = {};
+    const ranges = {};
     let i = start;
     for (;;) {
         while (i < html.length && (isSpace(html[i]) || html[i] === '/')) i += 1;
         if (i >= html.length) fail(html, tagStart, 'unterminated tag');
-        if (html[i] === '>') return { attrs, end: i + 1 };
+        if (html[i] === '>') return { attrs, ranges, end: i + 1 };
         const nameStart = i;
         i += 1; // a stray "=" or quote at the start is part of the name, as in browsers
         while (i < html.length && !NAME_END.test(html[i])) i += 1;
         const name = html.slice(nameStart, i).toLowerCase();
         while (i < html.length && isSpace(html[i])) i += 1;
         let value = '';
+        let range = [i, i];
         if (html[i] === '=') {
             i += 1;
             while (i < html.length && isSpace(html[i])) i += 1;
@@ -40,19 +42,25 @@ function readAttributes(html, start, tagStart) {
                 const close = html.indexOf(quote, i + 1);
                 if (close === -1) fail(html, tagStart, 'unterminated attribute value');
                 value = html.slice(i + 1, close);
+                range = [i + 1, close];
                 i = close + 1;
             } else {
                 const valueStart = i;
                 while (i < html.length && !isSpace(html[i]) && html[i] !== '>') i += 1;
                 value = html.slice(valueStart, i);
+                range = [valueStart, i];
             }
         }
-        if (!(name in attrs)) attrs[name] = value; // the first of a repeated attribute wins
+        if (!(name in attrs)) { // the first of a repeated attribute wins
+            attrs[name] = value;
+            ranges[name] = range;
+        }
     }
 }
 
-// Every start tag in `html`, in order: { name, attrs, body }. `body` is the raw text of <script>
-// and <style> and undefined for other tags.
+// Every start tag in `html`, in order: { name, attrs, ranges, body }. `ranges` maps an attribute to the
+// [start, end) offsets of its value in `html`. `body` is the raw text of <script> and <style> and
+// undefined for other tags.
 function parseTags(html) {
     const tags = [];
     let i = 0;
@@ -72,8 +80,8 @@ function parseTags(html) {
             let nameEnd = open + 1;
             while (nameEnd < html.length && !NAME_END.test(html[nameEnd])) nameEnd += 1;
             const name = html.slice(open + 1, nameEnd).toLowerCase();
-            const { attrs, end } = readAttributes(html, nameEnd, open);
-            const tag = { name, attrs, body: undefined };
+            const { attrs, ranges, end } = readAttributes(html, nameEnd, open);
+            const tag = { name, attrs, ranges, body: undefined };
             i = end;
             if (RAW_TEXT.has(name)) {
                 const close = html.slice(end).search(new RegExp(`</${name}[\\s/>]`, 'i'));

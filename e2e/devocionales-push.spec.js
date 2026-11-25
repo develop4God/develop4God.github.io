@@ -23,7 +23,7 @@ function watchFirebase(page) {
 
 // Serves the real config with pushEnabled forced to `value`, so a test never depends on the shipped default.
 async function forcePushEnabled(page, value) {
-    await page.route('**/devocionales/js/devotional-pwa-config.js', async (route) => {
+    await page.route('**/devocionales/js/devotional-pwa-config.js*', async (route) => {
         const response = await route.fetch();
         const body = (await response.text()).replace(/pushEnabled: (true|false)/, `pushEnabled: ${value}`);
         await route.fulfill({ response, body });
@@ -34,7 +34,7 @@ async function forcePushEnabled(page, value) {
 // adapter file, so production code is untouched and no real Firebase call is possible.
 async function enablePushWithStubAdapter(page, { permission = 'denied' } = {}) {
     await forcePushEnabled(page, true);
-    await page.route('**/devocionales/js/devotional-push-firebase.js', (route) => route.fulfill({
+    await page.route('**/devocionales/js/devotional-push-firebase.js*', (route) => route.fulfill({
         contentType: 'text/javascript',
         body: `window.__adapterCalls = [];
 window.__registration = { scope: '/devocionales/', active: {} };
@@ -358,7 +358,7 @@ test('the previous push script (cached) with the new html leaves the card hidden
     await enablePushWithStubAdapter(page, { permission: 'granted' });
     // The script as shipped before the card existed, replayed against the new html.
     const previous = old('devotional-push.js');
-    await page.route('**/devocionales/js/devotional-push.js', (route) => route.fulfill({ contentType: 'text/javascript', body: previous }));
+    await page.route('**/devocionales/js/devotional-push.js*', (route) => route.fulfill({ contentType: 'text/javascript', body: previous }));
     await page.goto(READER, { waitUntil: 'networkidle' });
     await expect(page.locator('[data-push-offer]')).toBeHidden();
     await openSettings(page);

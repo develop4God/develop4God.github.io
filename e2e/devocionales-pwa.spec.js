@@ -292,7 +292,7 @@ test.describe('master switch (DevotionalPwaConfig.enabled)', () => {
     const CONFIG_PATH = '/devocionales/js/devotional-pwa-config.js';
 
     test('off from the start: no worker, no manifest, no install button', async ({ page, context }) => {
-        await context.route(`**${CONFIG_PATH}`, (route) => route.fulfill({ contentType: 'text/javascript', body: DISABLED }));
+        await context.route(`**${CONFIG_PATH}*`, (route) => route.fulfill({ contentType: 'text/javascript', body: DISABLED }));
         await page.goto(READER, { waitUntil: 'networkidle' });
         await page.evaluate(() => {
             const offer = new Event('beforeinstallprompt', { cancelable: true });
@@ -349,7 +349,7 @@ test.describe('master switch (DevotionalPwaConfig.enabled)', () => {
     test('one PWA module throwing does not stop the worker from registering', async ({ page, context }) => {
         // The kill switch and the registration live in start(); a broken sibling must not take it
         // down. The module loads (a precached file the worker's install also fetches) but throws.
-        await context.route('**/devocionales/js/devotional-ios-hint.js', (route) => route.fulfill({
+        await context.route('**/devocionales/js/devotional-ios-hint.js*', (route) => route.fulfill({
             contentType: 'text/javascript',
             body: 'window.DevotionalIosHint = { init() { throw new Error("hint exploded"); } };',
         }));
@@ -358,7 +358,7 @@ test.describe('master switch (DevotionalPwaConfig.enabled)', () => {
     });
 
     test('a config script that fails to load degrades to the defaults and does not break the page', async ({ page, context }) => {
-        await context.route(`**${CONFIG_PATH}`, (route) => route.abort());
+        await context.route(`**${CONFIG_PATH}*`, (route) => route.abort());
         const pageErrors = [];
         page.on('pageerror', (error) => pageErrors.push(error.message));
         await page.goto(READER, { waitUntil: 'networkidle' });
@@ -414,7 +414,7 @@ test.describe('iOS install hint', () => {
         });
 
         test('is not shown when the PWA is switched off', async ({ page, context }) => {
-            await context.route('**/devocionales/js/devotional-pwa-config.js', (route) => route.fulfill({
+            await context.route('**/devocionales/js/devotional-pwa-config.js*', (route) => route.fulfill({
                 contentType: 'text/javascript',
                 body: 'window.DevotionalPwaConfig = Object.freeze({ enabled: false, installOnAndroid: false });',
             }));

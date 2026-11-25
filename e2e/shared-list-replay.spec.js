@@ -21,7 +21,7 @@ function previousHtml() {
     let html = CURRENT_HTML
         .replace('<div id="encounters-hero"></div>\n', '')
         .replace('<div id="encounters-chips" class="studies-chips-bar"></div>\n', '');
-    for (const script of ADDED_SCRIPTS) html = html.replace(new RegExp(`\\s*<script src="/devocionales/js/${script.replace('.', '\\.')}"></script>`), '');
+    for (const script of ADDED_SCRIPTS) html = html.replace(new RegExp(`\\s*<script src="/devocionales/js/${script.replace('.', '\\.')}(\\?v=[0-9a-f]{12})?"></script>`), '');
     return html;
 }
 

@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const { buildSw, collectPrecache, computeVersion, renderSw, PLACEHOLDER } = require('./build-sw.js');
+const { buildSw, collectPrecache, computeVersion, generatedOutputs, staleOutputs, renderSw, PLACEHOLDER } = require('./build-sw.js');
 
 const PUSH_MARKER = '/* __SW_PUSH__ */';
 const TEMPLATE = `const CONFIG = JSON.parse('${PLACEHOLDER}');\n${PUSH_MARKER}\n`;
@@ -332,6 +332,101 @@ test('the stamp file is precached but is not part of the version it carries', ()
     assert.equal(buildSw(root).config.version, before.version, 'otherwise the stamp could never match the worker');
     write('js/shared.js', 'changed();');
     assert.notEqual(buildSw(root).config.version, before.version);
+});
+
+// ------------------------------------------------------------ versioned asset URLs
+
+const contentToken = (content) => require('node:crypto').createHash('sha256').update(content).digest('hex').slice(0, 12);
+const outputOf = (outputs, file) => outputs.find(([name]) => name === file)[1];
+const writeOutputs = (root, outputs) => {
+    for (const [file, content] of outputs) {
+        fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+        fs.writeFileSync(path.join(root, file), content);
+    }
+};
+
+test('generatedOutputs gives each page its scripts and stylesheets with the content hash of the file as ?v=', () => {
+    const { root } = makeSite();
+    const page = outputOf(generatedOutputs(root), 'devocionales/index.html');
+    assert.ok(page.includes(`href="/devocionales/vendor/tailwind.css?v=${contentToken(fs.readFileSync(path.join(root, 'devocionales/vendor/tailwind.css')))}"`));
+    assert.ok(page.includes(`src="/js/shared.js?v=${contentToken('shared();')}"`));
+    assert.ok(page.includes(`src="/devocionales/js/devotional-pwa-config.js?v=${contentToken('window.DevotionalPwaConfig = {};')}"`));
+});
+
+test('external scripts, fonts, icons and the manifest keep their plain URLs', () => {
+    const { root } = makeSite();
+    const page = outputOf(generatedOutputs(root), 'devocionales/index.html');
+    for (const plain of ['https://www.googletagmanager.com/gtag/js?id=X"', '//cdn.example.com/x.js"', '/devocionales/vendor/fonts/a.woff2"', '/devocionales/icons/touch.png"', '/devocionales/manifest.webmanifest"']) {
+        assert.ok(page.includes(plain), plain);
+    }
+});
+
+test('the build stamp and the worker are never versioned in a page', () => {
+    const { root, write } = makeSite();
+    write('devocionales/index.html', STAMPED_INDEX.replace('</head>', '<script src="/devocionales/sw.js"></script></head>'));
+    write('devocionales/js/devotional-build.js', 'window.DevotionalBuild = { id: "old" };');
+    const page = outputOf(generatedOutputs(root), 'devocionales/index.html');
+    assert.ok(page.includes('src="/devocionales/js/devotional-build.js"'));
+    assert.ok(page.includes('src="/devocionales/sw.js"'));
+});
+
+test('writing the outputs and building again changes nothing, so a committed build is a fixed point', () => {
+    const { root } = makeSite();
+    const first = generatedOutputs(root);
+    writeOutputs(root, first);
+    assert.deepEqual(generatedOutputs(root), first);
+    assert.deepEqual(staleOutputs(root, first), []);
+});
+
+test('the worker version does not depend on the versions written into the pages', () => {
+    const { root } = makeSite();
+    const plain = buildSw(root).config.version;
+    writeOutputs(root, generatedOutputs(root));
+    assert.equal(buildSw(root).config.version, plain);
+});
+
+test('changing one script changes its ?v= and the worker version, and no other script URL', () => {
+    const { root, write } = makeSite();
+    const before = outputOf(generatedOutputs(root), 'devocionales/index.html');
+    write('js/shared.js', 'changed();');
+    const after = outputOf(generatedOutputs(root), 'devocionales/index.html');
+    assert.notEqual(after, before);
+    const urlsOf = (html) => [...html.matchAll(/(?:src|href)="(\/[^"]+\.(?:js|css)\?v=[0-9a-f]{12})"/g)].map((m) => m[1]);
+    const changed = urlsOf(after).filter((url, index) => url !== urlsOf(before)[index]);
+    assert.deepEqual(changed, [`/js/shared.js?v=${contentToken('changed();')}`]);
+});
+
+test('staleOutputs names a page that was never versioned, and a page whose script has changed since', () => {
+    const { root, write } = makeSite();
+    const outputs = generatedOutputs(root);
+    writeOutputs(root, outputs);
+    write('devocionales/index.html', INDEX_HTML);
+    assert.ok(staleOutputs(root, outputs).includes('devocionales/index.html'));
+    writeOutputs(root, outputs);
+    write('js/shared.js', 'changed();');
+    assert.ok(staleOutputs(root, generatedOutputs(root)).includes('devocionales/index.html'), 'the page still carries the old hash');
+});
+
+test('every page of the site is versioned, folder pages included', () => {
+    const { root, write } = makeSite();
+    write('devocionales/privacy-policy.html', '<html><head><script src="/js/shared.js"></script></head></html>');
+    write('devocionales/estudios/index.html', '<html><head><script src="/js/shared.js"></script></head></html>');
+    const outputs = generatedOutputs(root);
+    for (const file of ['devocionales/privacy-policy.html', 'devocionales/estudios/index.html']) {
+        assert.ok(outputOf(outputs, file).includes(`/js/shared.js?v=${contentToken('shared();')}"`), file);
+    }
+});
+
+test('the precache list holds plain URLs, whatever the pages carry, so the worker keeps matching by path', () => {
+    const { root } = makeSite();
+    writeOutputs(root, generatedOutputs(root));
+    assert.ok(collectPrecache(root).every((url) => !url.includes('?')));
+});
+
+test('a referenced script that does not exist still fails the build, versioned or not', () => {
+    const { root, write } = makeSite();
+    write('devocionales/index.html', INDEX_HTML.replace('/js/shared.js', '/js/missing.js'));
+    assert.throws(() => generatedOutputs(root), /missing\.js.*does not exist/);
 });
 
 test('the generated worker contains the push handlers source in place of the marker', () => {

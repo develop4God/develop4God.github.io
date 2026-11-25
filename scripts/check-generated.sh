@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # check-generated.sh: the one "generated files are up to date" check, run by CI and by
-# scripts/validator.py. devocionales/vendor/tailwind.css, the manifests, devocionales/sw.js and the
-# build stamp devocionales/js/devotional-build.js and js/paypal-config.js are committed (GitHub Pages has no build step).
+# scripts/validator.py. devocionales/vendor/tailwind.css, the manifests, devocionales/sw.js, the
+# build stamp devocionales/js/devotional-build.js, js/paypal-config.js and the ?v=<hash> versions of
+# the script and stylesheet URLs inside the devocionales pages (scripts/asset-versions.js) are
+# committed (GitHub Pages has no build step). Editing a script or stylesheet therefore needs the
+# rebuild too.
 #
 # Read-only, and checks what is committed: it exports a commit (`git archive`) into a temp
 # directory and runs the read-only checks there, so uncommitted edits neither block nor fool it, a

@@ -51,7 +51,8 @@ test('encounters page: badge on the Bible-studies tab, not on the Encounters tab
 
 test('all three pages link shell.css, which carries the badge rule', () => {
     for (const page of ['devocionales/index.html', 'devocionales/estudios/index.html', 'devocionales/encounters/index.html']) {
-        assert.ok(read(page).includes('href="/devocionales/pwa/shell.css"'), `${page} does not link shell.css`);
+        // The build appends ?v=<content hash> to every local stylesheet (scripts/asset-versions.js).
+        assert.match(read(page), /href="\/devocionales\/pwa\/shell\.css(\?v=[0-9a-f]{12})?"/, `${page} does not link shell.css`);
     }
     assert.match(read('devocionales/pwa/shell.css'), /\.nav-new-badge\s*\{/);
 });

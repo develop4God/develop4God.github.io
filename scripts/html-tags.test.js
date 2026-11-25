@@ -74,3 +74,22 @@ test('parseTags names the position of the problem', () => {
 test('parseTags on empty input is empty', () => {
     assert.deepEqual(parseTags(''), []);
 });
+
+test('parseTags reports where each attribute value sits, for quoted, single-quoted and unquoted values', () => {
+    const html = '<script src="/a.js"></script><link rel=stylesheet href=\'/b.css\'><img src=/c.png alt="">';
+    const [script, link, img] = parseTags(html);
+    const slice = (tag, name) => html.slice(...tag.ranges[name]);
+    assert.equal(slice(script, 'src'), '/a.js');
+    assert.equal(slice(link, 'href'), '/b.css');
+    assert.equal(slice(link, 'rel'), 'stylesheet');
+    assert.equal(slice(img, 'src'), '/c.png');
+    assert.equal(slice(img, 'alt'), '');
+});
+
+test('parseTags reports the range of the first of a repeated attribute, and an empty range for a valueless one', () => {
+    const html = '<script src="/first.js" src="/second.js" async></script>';
+    const [tag] = parseTags(html);
+    assert.equal(html.slice(...tag.ranges.src), '/first.js');
+    const [start, end] = tag.ranges.async;
+    assert.equal(start, end);
+});

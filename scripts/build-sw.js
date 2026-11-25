@@ -9,14 +9,20 @@
 // referenced file does not exist. The cache version is a hash of every precached file plus the
 // template, so any change to the page ships a new worker.
 //
-// Usage: node scripts/build-sw.js            writes devocionales/sw.js and the build stamp
-//        node scripts/build-sw.js --check    exits 1 when either committed file is out of date
+// It also versions the URLs the pages load: every local <script> and stylesheet gets
+// `?v=<content hash of the file>` (scripts/asset-versions.js), written into the committed pages, so
+// a changed file is a new URL and an old copy held by a cache can never be served under new HTML.
+//
+// Usage: node scripts/build-sw.js            writes devocionales/sw.js, the build stamp, the version
+//                                            file and the versioned pages
+//        node scripts/build-sw.js --check    exits 1 when any of those committed files is out of date
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const { parseTags } = require('./html-tags.js');
+const { versionAssets, stripVersions } = require('./asset-versions.js');
 
 const PLACEHOLDER = '__SW_CONFIG__';
 const PUSH_MARKER = '/* __SW_PUSH__ */';
@@ -64,6 +70,7 @@ const RUNTIME = {
 };
 
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
+const isPage = (url) => url === SHELL_URL || url.endsWith('.html');
 const fileFor = (url) => (url === SHELL_URL ? SHELL_FILE : url.slice(1));
 
 // A same-origin absolute path without its query or fragment, or null for anything else.
@@ -157,7 +164,11 @@ function computeVersion(root, urls, template, runtime, pushSource = '') {
     hash.update(sha256(template));
     hash.update(`\n${sha256(pushSource)}`);
     hash.update(`\n${JSON.stringify(runtime)}`);
-    for (const url of urls.filter((u) => u !== STAMP_URL)) hash.update(`\n${url}\n${sha256(fs.readFileSync(path.join(root, fileFor(url))))}`);
+    for (const url of urls.filter((u) => u !== STAMP_URL)) {
+        const file = fs.readFileSync(path.join(root, fileFor(url)));
+        // A page is hashed without the ?v= versions it carries: they are derived from the files hashed here.
+        hash.update(`\n${url}\n${sha256(isPage(url) ? stripVersions(file.toString('utf8')) : file)}`);
+    }
     return hash.digest('hex').slice(0, 12);
 }
 
@@ -193,16 +204,42 @@ function buildSw(root, overrides = {}) {
     return { source: renderSw(template, config, pushSource), config, stamp: stampSource(config.version), version: versionSource(config.version) };
 }
 
-function main(root, args) {
+// The 12-digit token of a file's content, or null when the file does not exist.
+function assetToken(root, url) {
+    const file = path.join(root, fileFor(url));
+    return fs.existsSync(file) ? sha256(fs.readFileSync(file)).slice(0, 12) : null;
+}
+
+// Every committed file this script generates, as [file, content] pairs: the worker, the build
+// stamp, the version file and each page with its asset URLs versioned.
+function generatedOutputs(root) {
     const { source, stamp, version } = buildSw(root);
-    const outputs = [[OUTPUT_FILE, source], [STAMP_FILE, stamp], [VERSION_FILE, version]];
-    if (args.includes('--check')) {
-        const stale = outputs.filter(([file, content]) => {
+    const pages = pageFiles(root).map((page) => [
+        page,
+        versionAssets(fs.readFileSync(path.join(root, page), 'utf8'), {
+            hashOf: (url) => assetToken(root, url),
+            skip: new Set([WORKER_URL, STAMP_URL]),
+        }),
+    ]);
+    return [[OUTPUT_FILE, source], [STAMP_FILE, stamp], [VERSION_FILE, version], ...pages];
+}
+
+// The files of `outputs` that are missing or different on disk.
+function staleOutputs(root, outputs) {
+    return outputs
+        .filter(([file, content]) => {
             const target = path.join(root, file);
             return !fs.existsSync(target) || fs.readFileSync(target, 'utf8') !== content;
-        });
+        })
+        .map(([file]) => file);
+}
+
+function main(root, args) {
+    const outputs = generatedOutputs(root);
+    if (args.includes('--check')) {
+        const stale = staleOutputs(root, outputs);
         if (stale.length > 0) {
-            console.error(`${stale.map(([file]) => file).join(', ')} out of date. Run: node scripts/build-sw.js`);
+            console.error(`${stale.join(', ')} out of date. Run: node scripts/build-sw.js`);
             process.exit(1);
         }
         return;
@@ -212,4 +249,4 @@ function main(root, args) {
 
 if (require.main === module) main(path.join(__dirname, '..'), process.argv.slice(2));
 
-module.exports = { buildSw, collectPrecache, computeVersion, renderSw, PLACEHOLDER };
+module.exports = { buildSw, collectPrecache, computeVersion, generatedOutputs, staleOutputs, renderSw, PLACEHOLDER };
