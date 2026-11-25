@@ -71,6 +71,9 @@ const RUNTIME = {
 
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
 const isPage = (url) => url === SHELL_URL || url.endsWith('.html');
+// Pages keep these URLs plain: the worker (the browser always fetches it fresh) and the build
+// stamp (it must carry the id of the build the page runs, never an older cached one).
+const UNVERSIONED_URLS = new Set([WORKER_URL, STAMP_URL]);
 const fileFor = (url) => (url === SHELL_URL ? SHELL_FILE : url.slice(1));
 
 // A same-origin absolute path without its query or fragment, or null for anything else.
@@ -156,6 +159,12 @@ function collectPrecache(root) {
     return [...urls].sort();
 }
 
+// The sha256 of a precached file's bytes, or null when the file does not exist.
+function fileHash(root, url) {
+    const file = path.join(root, fileFor(url));
+    return fs.existsSync(file) ? sha256(fs.readFileSync(file)) : null;
+}
+
 // Covers everything that shapes the worker: its template, its runtime settings and every file it
 // precaches (and the push handlers inlined into it), so changing any of them ships a new versioned
 // cache and never rewrites one in place.
@@ -165,9 +174,11 @@ function computeVersion(root, urls, template, runtime, pushSource = '') {
     hash.update(`\n${sha256(pushSource)}`);
     hash.update(`\n${JSON.stringify(runtime)}`);
     for (const url of urls.filter((u) => u !== STAMP_URL)) {
-        const file = fs.readFileSync(path.join(root, fileFor(url)));
         // A page is hashed without the ?v= versions it carries: they are derived from the files hashed here.
-        hash.update(`\n${url}\n${sha256(isPage(url) ? stripVersions(file.toString('utf8')) : file)}`);
+        const digest = isPage(url)
+            ? sha256(stripVersions(fs.readFileSync(path.join(root, fileFor(url)), 'utf8'), { skip: UNVERSIONED_URLS }))
+            : fileHash(root, url);
+        hash.update(`\n${url}\n${digest}`);
     }
     return hash.digest('hex').slice(0, 12);
 }
@@ -206,8 +217,8 @@ function buildSw(root, overrides = {}) {
 
 // The 12-digit token of a file's content, or null when the file does not exist.
 function assetToken(root, url) {
-    const file = path.join(root, fileFor(url));
-    return fs.existsSync(file) ? sha256(fs.readFileSync(file)).slice(0, 12) : null;
+    const digest = fileHash(root, url);
+    return digest === null ? null : digest.slice(0, 12);
 }
 
 // Every committed file this script generates, as [file, content] pairs: the worker, the build
@@ -218,7 +229,7 @@ function generatedOutputs(root) {
         page,
         versionAssets(fs.readFileSync(path.join(root, page), 'utf8'), {
             hashOf: (url) => assetToken(root, url),
-            skip: new Set([WORKER_URL, STAMP_URL]),
+            skip: UNVERSIONED_URLS,
         }),
     ]);
     return [[OUTPUT_FILE, source], [STAMP_FILE, stamp], [VERSION_FILE, version], ...pages];
@@ -249,4 +260,4 @@ function main(root, args) {
 
 if (require.main === module) main(path.join(__dirname, '..'), process.argv.slice(2));
 
-module.exports = { buildSw, collectPrecache, computeVersion, generatedOutputs, staleOutputs, renderSw, PLACEHOLDER };
+module.exports = { buildSw, collectPrecache, computeVersion, generatedOutputs, pageFiles, staleOutputs, renderSw, PLACEHOLDER };

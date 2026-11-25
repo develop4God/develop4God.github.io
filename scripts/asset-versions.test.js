@@ -80,6 +80,12 @@ test('stripVersions undoes versionAssets, so a page hashes the same before and a
     assert.equal(stripVersions(source), source);
 });
 
+test('stripVersions leaves a skipped URL as it is, exactly as versionAssets does, so a page hashes what it contains', () => {
+    const html = '<script src="/devocionales/js/devotional-build.js?v=aaaaaaaaaaaa"></script><script src="/devocionales/js/a.js?v=bbbbbbbbbbbb"></script>';
+    assert.equal(version(html), html.replace('a.js?v=bbbbbbbbbbbb', 'a.js?v=aaaaaaaaaaaa'), 'a hand-written token on a skipped URL is not rewritten');
+    assert.equal(stripVersions(html, { skip: SKIP }), html.replace('a.js?v=bbbbbbbbbbbb', 'a.js'), 'nor stripped');
+});
+
 test('stripVersions leaves other queries alone', () => {
     const html = '<script src="/x.js?v=abc"></script><script src="/y.js?id=1"></script>';
     assert.equal(stripVersions(html), html);

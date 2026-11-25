@@ -56,13 +56,14 @@ function versionAssets(html, { hashOf, skip = new Set() }) {
 }
 
 // The page as it was before versionAssets, so a hash of the page does not depend on the versions
-// inside it. Only versions on the references this module owns are removed.
-function stripVersions(html) {
+// inside it. Only versions on the references this module owns are removed: `skip` is the same set
+// versionAssets was given, whose URLs it never touches.
+function stripVersions(html, { skip = new Set() } = {}) {
     let output = '';
     let cursor = 0;
     for (const { range, reference } of versionedReferences(html)) {
         const url = unversioned(reference);
-        if (url === null || url === reference) continue;
+        if (url === null || url === reference || skip.has(url)) continue;
         output += `${html.slice(cursor, range[0])}${url}`;
         cursor = range[1];
     }

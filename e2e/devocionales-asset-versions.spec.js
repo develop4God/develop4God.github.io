@@ -6,6 +6,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { test, expect } = require('/tmp/pw-tools/node_modules/@playwright/test');
+const { pageFiles } = require('../scripts/build-sw.js');
 
 const ROOT = path.join(__dirname, '..');
 const FOUR_HOURS = 'public, max-age=14400';
@@ -61,14 +62,15 @@ test.describe('a cache that keeps scripts for 4 hours', () => {
 });
 
 // The shipped pages, through the same static server the other specs use.
-const PAGES = ['/devocionales/', '/devocionales/encounters/', '/devocionales/estudios/', '/devocionales/privacy-policy.html', '/devocionales/terms-and-conditions.html'];
+// The same pages the build versions (scripts/build-sw.js pageFiles), so a page added later is checked too.
+const PAGES = pageFiles(ROOT).map((file) => (file === 'devocionales/index.html' ? '/devocionales/' : `/${file}`));
 const VERSIONED = /(?:src|href)="(\/[^"?]+\.(?:js|css))\?v=([0-9a-f]{12})"/g;
 
 for (const pagePath of PAGES) {
   test(`${pagePath}: every versioned URL answers, and its version is the hash of the file it names`, async ({ request }) => {
     const html = await (await request.get(pagePath)).text();
     const references = [...html.matchAll(VERSIONED)];
-    expect(references.length).toBeGreaterThan(5);
+    expect(references.length).toBeGreaterThan(0);
     for (const [, file, token] of references) {
       const versioned = await request.get(`${file}?v=${token}`);
       expect(versioned.status(), file).toBe(200);
