@@ -267,6 +267,7 @@ html:not(.shell-active) [data-shell-slot] { display: none; }
 a.settings-row .settings-label { flex: 1; }
 
 .settings-time .settings-icon,
+#shell-support-row .settings-icon,
 .settings-time .settings-value { color: var(--accent); }
 
 .settings-time .settings-value { font-weight: 600; }
