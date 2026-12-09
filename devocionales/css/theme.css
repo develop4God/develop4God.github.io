@@ -9,6 +9,7 @@
     --accent: #6d4aa8;
     --accent-soft: #ece5f7;
     --highlight: #a8461c;
+    --support-heart: #ffd1dc;
 }
 
 :root[data-theme="dark"] {
@@ -20,6 +21,7 @@
     --accent: #5fb8ae;
     --accent-soft: #16302d;
     --highlight: #e08a5c;
+    --support-heart: #b3123f;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -32,6 +34,7 @@
         --accent: #5fb8ae;
         --accent-soft: #16302d;
         --highlight: #e08a5c;
+        --support-heart: #b3123f;
     }
 }
 
