@@ -169,6 +169,7 @@ a.shell-tab { text-decoration: none; }
     color: var(--text);
     font-size: 1.05rem;
 }
+a.settings-row { text-decoration: none; }
 
 /* On a phone the language list is a scrollable sheet that ends just above the bottom bar. As the page's own
    dropdown it opens downwards from the row and ran under the bar, so the last languages could not be reached.
@@ -193,8 +194,13 @@ a.shell-tab { text-decoration: none; }
 }
 
 /* The three controls moved in from the header and the reading page exist only inside the installed app. */
-[data-shell-slot] { display: none; }
 .shell-active [data-shell-slot] { display: flex; }
+
+/* The hide rule is more specific than a utility class: DevotionalSupportLink adds .flex to the Donate row in every page. */
+html:not(.shell-active) [data-shell-slot] { display: none; }
+
+/* The Donate row is also gated by language (DevotionalSupportLink toggles .hidden); the slot rule above is more specific. */
+.shell-active [data-shell-slot].hidden { display: none; }
 
 /* The installed app has its own bottom bar and Settings title, so the page header (brand and nav link) is
    hidden there. The nodes stay in the DOM: scripts still read their ids, and a browser tab is unchanged. */
@@ -257,7 +263,8 @@ a.shell-tab { text-decoration: none; }
     cursor: pointer;
 }
 
-.settings-time .settings-label { flex: 1; }
+.settings-time .settings-label,
+a.settings-row .settings-label { flex: 1; }
 
 .settings-time .settings-icon,
 .settings-time .settings-value { color: var(--accent); }

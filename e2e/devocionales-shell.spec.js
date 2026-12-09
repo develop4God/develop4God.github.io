@@ -104,7 +104,10 @@ async function disallowedLinks(page) {
             const url = new URL(a.getAttribute('href'), location.href);
             let fine;
             if (url.protocol === 'mailto:') fine = decodeURIComponent(url.pathname).toLowerCase() === contact;
-            else if (url.origin === location.origin) fine = url.pathname === '/devocionales' || url.pathname.startsWith('/devocionales/');
+            else if (url.origin === location.origin) {
+                const newTab = a.target === '_blank' && /\bnoopener\b/.test(a.rel);
+                fine = url.pathname === '/devocionales' || url.pathname.startsWith('/devocionales/') || (newTab && url.pathname === '/apoyanos/');
+            }
             else {
                 fine = url.protocol === 'https:' && a.target === '_blank' && /\bnoopener\b/.test(a.rel)
                     && external.some((rule) => rule.host.test(url.hostname) && url.pathname.startsWith(rule.pathPrefix));
@@ -123,6 +126,7 @@ test.describe('browser tab: the plain page, no shell', () => {
             await expect(page.locator('html')).not.toHaveClass(/shell-active/);
             await expect(page.locator('[data-shell-nav]')).toBeHidden();
             await expect(page.locator('[data-shell-settings-header]')).toBeHidden();
+            await expect(page.locator('[data-shell-slot="support"]')).toBeHidden();
             await expect(page.locator('main')).toBeVisible();
             expect(await page.evaluate(() => document.documentElement.dataset.shellView)).toBeUndefined();
             await shot(page, `tab-${label}`);
@@ -462,6 +466,20 @@ test.describe('Settings screen: a plain list in the installed app', () => {
         await shot(page, 'settings-list');
     });
 
+    test('Donate is a Settings row that opens Apóyanos in a new tab, as the header button does in a browser tab', async ({ page }) => {
+        await installedIos(page);
+        await open(page, PHONE);
+        await page.goto('/devocionales/?lang=en', { waitUntil: 'networkidle' });
+        await page.locator('[data-shell-tab="settings"]').click();
+        const row = page.locator('[data-shell-slot="support"]');
+        await expect(row).toBeVisible();
+        await expect(row).toHaveAttribute('href', '/apoyanos/');
+        await expect(row).toHaveAttribute('target', '_blank');
+        await expect(row).toHaveAttribute('rel', /noopener/);
+        await expect(row).toContainText('Donate');
+        expect(await disallowedLinks(page)).toEqual([]);
+    });
+
     test('the consent line stays next to the switch (what is stored, and that it can be turned off)', async ({ page }) => {
         await installedIos(page);
         await pushOnWithStubAdapter(page);
@@ -566,7 +584,9 @@ test.describe('Settings screen: a plain list in the installed app', () => {
             expect(await noHorizontalScroll(page)).toBe(true);
             if (lang === 'ar') {
                 expect(await page.evaluate(() => document.documentElement.dir)).toBe('rtl');
-                expect(await page.locator('.settings-chevron').evaluate((el) => getComputedStyle(el).transform)).toBe('matrix(-1, 0, 0, 1, 0, 0)');
+                const flips = await page.locator('.settings-chevron:visible').evaluateAll((els) => els.map((el) => getComputedStyle(el).transform));
+                expect(flips.length).toBeGreaterThan(0);
+                for (const flip of flips) expect(flip).toBe('matrix(-1, 0, 0, 1, 0, 0)');
             }
         }
     });

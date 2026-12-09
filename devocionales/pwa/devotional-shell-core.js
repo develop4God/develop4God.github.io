@@ -5,8 +5,9 @@
     // contain, and the tab state. PWA-only code; the DOM wiring is devotional-shell.js.
 
     const SCOPE_PATH = '/devocionales';
+    const SUPPORT_PAGE_PATH = '/apoyanos/';
 
-    // The allow-list of the installed app: links stay inside /devocionales/, plus the contact
+    // The allow-list of the installed app: links stay inside /devocionales/, plus the Apóyanos page, the contact
     // mailto and the external hosts below. It is test-only on purpose: nothing enforces it at
     // runtime, so a link that breaks it shows up as a failing e2e audit
     // (e2e/devocionales-shell.spec.js) instead of being silently neutralised. The audit judges
@@ -41,9 +42,20 @@
         return url.origin === origin && (url.pathname === SCOPE_PATH || url.pathname.startsWith(`${SCOPE_PATH}/`));
     }
 
+    // The app keeps its own window: a link that leaves it opens in a new tab and never shares the opener.
+    function opensInNewTab(link) {
+        return link.target === '_blank' && String(link.rel || '').toLowerCase().split(/\s+/).includes('noopener');
+    }
+
+    // The one page of this site outside the scope the app links to: the Donate row of Settings. The header
+    // Donate button of a browser tab is hidden in the installed app, so this row is how the app reaches it.
+    function isAllowedSupportPage(url, link) {
+        return opensInNewTab(link) && url.pathname === SUPPORT_PAGE_PATH;
+    }
+
     function isAllowedExternal(url, link) {
         if (url.protocol !== 'https:' || url.username || url.password) return false;
-        if (link.target !== '_blank' || !String(link.rel || '').toLowerCase().split(/\s+/).includes('noopener')) return false;
+        if (!opensInNewTab(link)) return false;
         return EXTERNAL_RULES.some((rule) => rule.hosts.includes(url.hostname) && url.pathname.startsWith(rule.pathPrefix));
     }
 
@@ -60,7 +72,7 @@
         if (url.protocol === 'mailto:') {
             return Boolean(contactAddress) && decodeURIComponent(url.pathname).toLowerCase() === contactAddress.toLowerCase();
         }
-        if (url.origin === origin) return isInsideScope(url, origin);
+        if (url.origin === origin) return isInsideScope(url, origin) || isAllowedSupportPage(url, link);
         return isAllowedExternal(url, link);
     }
 

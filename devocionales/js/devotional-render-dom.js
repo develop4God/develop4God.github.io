@@ -159,6 +159,7 @@
         // typeof guard: a cached older page has no devotional-support-link.js tag, and its button stays hidden.
         if (global.DevotionalSupportLink) {
             global.DevotionalSupportLink.apply(document.getElementById('support-ministry-btn'), DevotionalI18n.currentLanguage());
+            global.DevotionalSupportLink.apply(document.getElementById('shell-support-row'), DevotionalI18n.currentLanguage());
         }
         if (global.SiteFooter) {
             global.SiteFooter.renderSharedLines(document.getElementById('page-footer'), {

@@ -106,6 +106,18 @@ test('isAllowedLink: PayPal, share targets and Bible references need a new tab w
     assert.equal(isAllowedLink(link(allowed[0], { target: '_blank', rel: 'nofollow noopener noreferrer' }), ORIGIN, CONTACT), true);
 });
 
+test('isAllowedLink: the Apóyanos page is the one same-origin page outside the scope, in a new tab with noopener', () => {
+    const { isAllowedLink } = loadCore();
+    assert.equal(isAllowedLink(link('/apoyanos/', NEW_TAB), ORIGIN, CONTACT), true);
+    assert.equal(isAllowedLink(link(`${ORIGIN}/apoyanos/`, NEW_TAB), ORIGIN, CONTACT), true);
+    assert.equal(isAllowedLink(link('/apoyanos/'), ORIGIN, CONTACT), false, 'no target/rel');
+    assert.equal(isAllowedLink(link('/apoyanos/', { target: '_blank' }), ORIGIN, CONTACT), false, 'no noopener');
+    assert.equal(isAllowedLink(link('/apoyanos/', { target: '_self', rel: 'noopener' }), ORIGIN, CONTACT), false, 'same tab');
+    for (const href of ['/habitus/', '/apoyanosx/', '/apoyanos/../habitus/', '/', 'https://evil.com/apoyanos/']) {
+        assert.equal(isAllowedLink(link(href, NEW_TAB), ORIGIN, CONTACT), false, href);
+    }
+});
+
 test('isAllowedLink: Google Play and every other external link is refused, whatever the attributes', () => {
     const { isAllowedLink } = loadCore();
     for (const href of [
