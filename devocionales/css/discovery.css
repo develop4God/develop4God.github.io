@@ -1,8 +1,6 @@
 /* Bible-studies list page. Colours come from the shared tokens in theme.css. Logical properties
    (inline/block) keep the layout correct in right-to-left languages (Arabic). */
 
-@import url("celebration.css");
-
 body {
     font-family: Inter, sans-serif;
     background: var(--bg);

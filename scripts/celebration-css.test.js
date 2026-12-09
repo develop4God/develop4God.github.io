@@ -21,14 +21,17 @@ test('the confetti styles live once, in the shared celebration stylesheet', () =
     }
 });
 
-test('the Bible-studies stylesheet imports the shared file instead of keeping its own copy', () => {
+test('the Bible-studies pages link the shared file before their own stylesheet, which keeps no copy and no @import', () => {
     const css = read('devocionales/css/discovery.css');
-    assert.match(css, /@import url\(["']?celebration\.css["']?\);/);
+    assert.doesNotMatch(css, /@import/, 'an @import cannot carry a version, so a changed shared file could be served stale');
     assert.doesNotMatch(css, /\.confetti-piece/);
     assert.doesNotMatch(css, /@keyframes confetti-fall/);
-    // @import is only valid before every rule: nothing but comments may come first.
-    const beforeImport = css.slice(0, css.search(/@import/)).replace(/\/\*[\s\S]*?\*\//g, '').trim();
-    assert.equal(beforeImport, '');
+    for (const page of ['devocionales/estudios/index.html', 'devocionales/encounters/index.html']) {
+        const html = read(page);
+        const shared = html.search(/<link rel="stylesheet" href="\/devocionales\/css\/celebration\.css(\?v=[0-9a-f]{12})?">/);
+        const own = html.search(/<link rel="stylesheet" href="\/devocionales\/css\/discovery\.css/);
+        assert.ok(shared !== -1 && own !== -1 && shared < own, `${page} must link celebration.css before discovery.css`);
+    }
 });
 
 test('the Apóyanos page uses the shared stylesheet and carries no confetti rules of its own', () => {

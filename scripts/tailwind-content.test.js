@@ -20,7 +20,7 @@ function localScriptSources(html) {
     return sources
         .filter((src) => src.startsWith('/') && !src.startsWith('//'))
         .filter((src) => !src.startsWith(VENDORED))
-        .map((src) => src.slice(1));
+        .map((src) => src.slice(1).replace(/\?v=[0-9a-f]{12}$/, '')); // the build versions every local script (asset-versions.js)
 }
 
 // Supports the two pattern shapes the config uses: an exact path and `dir/*.ext`.
@@ -73,6 +73,10 @@ test('localScriptSources: ignores inline, protocol-relative, external and vendor
         '<script src="/js/site-footer.js"></script>',
     ].join('\n');
     assert.deepEqual(localScriptSources(html), ['js/site-footer.js']);
+});
+
+test('localScriptSources: the ?v= version the build adds is not part of the file path', () => {
+    assert.deepEqual(localScriptSources('<script src="/js/site-footer.js?v=0123456789ab"></script>'), ['js/site-footer.js']);
 });
 
 test('localScriptSources: a page without scripts yields nothing', () => {

@@ -9,7 +9,7 @@ const PAGE = '/devocionales/encounters/';
 const INDEX_URL = /raw\.githubusercontent\.com\/develop4God\/Devocionales-json\/.*\/encounters\/index\.json/;
 const IMAGES = /raw\.githubusercontent\.com\/develop4God\/Devocionales-assets\/.*\/images\/encounters\//;
 const SDK_URL = /^https:\/\/www\.paypal\.com\/sdk\/js/;
-const CONFIG_URL = '**/devocionales/js/devotional-pwa-config.js';
+const CONFIG_URL = '**/devocionales/js/devotional-pwa-config.js*'; // the trailing * covers the ?v= version of the page URL
 const PNG_1X1 = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
 const KEY = 'develop4God_encounters_unlock_all';
 const THANKS = 'Thank you for supporting our ministry';

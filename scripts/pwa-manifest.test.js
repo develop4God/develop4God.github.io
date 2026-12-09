@@ -72,6 +72,8 @@ test('_headers: the worker is never cached and the manifest has its own media ty
     assert.equal(headersFor(headers, '/devocionales/sw.js')['cache-control'], 'no-cache');
     // The config is the kill switch, so a browser that is not behind the worker must revalidate it too.
     assert.equal(headersFor(headers, '/devocionales/js/devotional-pwa-config.js')['cache-control'], 'no-cache');
+    // The build stamp tells the page which build it runs; a stale copy would make the update check offer an update that never clears.
+    assert.equal(headersFor(headers, '/devocionales/js/devotional-build.js')['cache-control'], 'no-cache');
     assert.equal(headersFor(headers, MANIFEST_PATH)['content-type'], 'application/manifest+json');
     assert.equal(headersFor(headers, '/devocionales/manifests/*')['content-type'], 'application/manifest+json');
 });

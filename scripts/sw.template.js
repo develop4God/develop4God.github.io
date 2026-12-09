@@ -114,13 +114,17 @@ async function cleanCopy(response) {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // One precached file, tried up to CONFIG.installAttempts times. `reload` skips the HTTP cache so a
-// build is never assembled from stale copies.
+// build is never assembled from stale copies. A script or stylesheet is asked for by its content-hash
+// URL (`?v=`), so a copy of an older build kept by a cache between the browser and the origin is never
+// stored in this build either; it is still saved under its plain URL, which is what pages ask for.
 async function fetchForBuild(path) {
   let failure;
+  const token = CONFIG.versions && CONFIG.versions[path];
+  const source = token ? `${path}?v=${token}` : path;
   for (let attempt = 1; attempt <= CONFIG.installAttempts; attempt += 1) {
     if (attempt > 1) await sleep(CONFIG.installRetryDelayMs * (attempt - 1));
     try {
-      const response = await fetch(new Request(absolute(path), { cache: 'reload' }));
+      const response = await fetch(new Request(absolute(source), { cache: 'reload' }));
       if (response.status === 200) return [absolute(path), await cleanCopy(response)];
       failure = new Error(`${response.status} for ${path}`);
     } catch (err) {
