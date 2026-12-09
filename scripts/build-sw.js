@@ -22,7 +22,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { parseTags } = require('./html-tags.js');
-const { versionAssets, stripVersions } = require('./asset-versions.js');
+const { versionAssets, stripVersions, VERSIONED_EXTENSION } = require('./asset-versions.js');
 
 const PLACEHOLDER = '__SW_CONFIG__';
 const PUSH_MARKER = '/* __SW_PUSH__ */';
@@ -74,7 +74,6 @@ const isPage = (url) => url === SHELL_URL || url.endsWith('.html');
 // Pages keep these URLs plain: the worker (the browser always fetches it fresh) and the build
 // stamp (it must carry the id of the build the page runs, never an older cached one).
 const UNVERSIONED_URLS = new Set([WORKER_URL, STAMP_URL]);
-const VERSIONED_EXTENSION = /\.(js|css)$/;
 const fileFor = (url) => (url === SHELL_URL ? SHELL_FILE : url.slice(1));
 
 // A same-origin absolute path without its query or fragment, or null for anything else.

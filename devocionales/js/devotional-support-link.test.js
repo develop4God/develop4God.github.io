@@ -61,3 +61,10 @@ test('apply: an unknown language (translations not ready) or a missing button do
     assert.equal(el.classes.has('hidden'), true);
     assert.doesNotThrow(() => apply(null, 'en'));
 });
+
+test('the Settings Donate row starts hidden, like the header button, so no language shows it before apply() runs', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const row = html.match(/<a [^>]*id="shell-support-row"[^>]*>/);
+    assert.ok(row, 'row not found');
+    assert.match(row[0], /class="[^"]*\bhidden\b[^"]*"/);
+});

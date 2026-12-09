@@ -9,6 +9,7 @@ const vm = require('node:vm');
 
 const { buildSw, collectPrecache, computeVersion, generatedOutputs, pageFiles, staleOutputs, renderSw, PLACEHOLDER, UNVERSIONED_URLS } = require('./build-sw.js');
 const { parseTags } = require('./html-tags.js');
+const { assetAttribute } = require('./asset-versions.js');
 
 const PUSH_MARKER = '/* __SW_PUSH__ */';
 const TEMPLATE = `const CONFIG = JSON.parse('${PLACEHOLDER}');\n${PUSH_MARKER}\n`;
@@ -514,10 +515,26 @@ test('every local script and stylesheet of the real pages carries a version, but
     const ROOT = path.join(__dirname, '..');
     for (const file of pageFiles(ROOT)) {
         for (const tag of parseTags(fs.readFileSync(path.join(ROOT, file), 'utf8'))) {
-            const attribute = tag.name === 'script' ? 'src' : (tag.name === 'link' && (tag.attrs.rel || '').split(/\s+/).includes('stylesheet') ? 'href' : null);
+            const attribute = assetAttribute(tag);
             const reference = attribute && tag.attrs[attribute];
             if (!reference || /^(https?:)?\/\//.test(reference) || UNVERSIONED_URLS.has(reference.split('?')[0])) continue;
             assert.match(reference, /^\/.*\.(js|css)\?v=[0-9a-f]{12}$/, `${file}: ${reference} must be an absolute path with a ?v= version`);
         }
+    }
+});
+
+// A token the worker holds for a file no page versions (an @import, a runtime load) is dead weight and a
+// sign that the file can still be served stale: the worker would fetch it by version while pages ask plain.
+test('every script and stylesheet the worker holds a version for is requested with that version by a real page', () => {
+    const ROOT = path.join(__dirname, '..');
+    const requested = new Set();
+    for (const file of pageFiles(ROOT)) {
+        for (const tag of parseTags(fs.readFileSync(path.join(ROOT, file), 'utf8'))) {
+            const attribute = assetAttribute(tag);
+            if (attribute && tag.attrs[attribute]) requested.add(tag.attrs[attribute]);
+        }
+    }
+    for (const [url, token] of Object.entries(buildSw(ROOT).config.versions)) {
+        assert.ok(requested.has(`${url}?v=${token}`), `${url}?v=${token} is not requested by any page`);
     }
 });

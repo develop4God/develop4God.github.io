@@ -9,6 +9,11 @@
 //
 // Pure: the page text and a `hashOf(url)` lookup go in, the page text comes out, with nothing but
 // attribute values changed. Used by scripts/build-sw.js.
+//
+// Scope: only the scripts and stylesheets that the pages under devocionales/ load by tag. A stylesheet
+// reached through CSS (@import) or a file fetched at run time (translation JSON) is not versioned, so
+// such files must be linked from a page instead; other site pages (apoyanos/, the home page) are not
+// built here and still load the shared scripts by their plain URL.
 
 const { parseTags } = require('./html-tags.js');
 
@@ -16,15 +21,20 @@ const VERSION_PATTERN = /^[0-9a-f]{12}$/;
 const VERSION_QUERY = /\?v=[0-9a-f]{12}$/;
 const VERSIONED_EXTENSION = /\.(js|css)$/;
 
-// The references this module versions: <script src> and stylesheet <link href>, as [start, end)
-// ranges into `html` plus the reference text. A hand-written selector for the two tags the build
-// already treats as page assets (see htmlReferences in build-sw.js).
+// The attribute that names the file a tag loads, for the two tags this module versions (<script src>
+// and stylesheet <link href>), or null for any other tag. The one definition of "a script or stylesheet
+// of a page": the build and the tests use it, so they cannot disagree about it.
+function assetAttribute(tag) {
+    if (tag.name === 'script') return 'src';
+    if (tag.name === 'link' && (tag.attrs.rel || '').split(/\s+/).includes('stylesheet')) return 'href';
+    return null;
+}
+
+// The references this module versions, as [start, end) ranges into `html` plus the reference text.
 function versionedReferences(html) {
     const references = [];
     for (const tag of parseTags(html)) {
-        let attribute = null;
-        if (tag.name === 'script') attribute = 'src';
-        else if (tag.name === 'link' && (tag.attrs.rel || '').split(/\s+/).includes('stylesheet')) attribute = 'href';
+        const attribute = assetAttribute(tag);
         if (attribute && tag.attrs[attribute]) references.push({ range: tag.ranges[attribute], reference: tag.attrs[attribute] });
     }
     return references;
@@ -70,4 +80,4 @@ function stripVersions(html, { skip = new Set() } = {}) {
     return output + html.slice(cursor);
 }
 
-module.exports = { versionAssets, stripVersions, VERSION_PATTERN };
+module.exports = { versionAssets, stripVersions, assetAttribute, VERSIONED_EXTENSION, VERSION_PATTERN };
